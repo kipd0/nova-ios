@@ -15,7 +15,14 @@ enum NovaModrinth {
         let projectId: String
         let title: String
         let author: String
+        let iconUrl: String?
         var id: String { projectId }
+
+        var iconURL: URL? {
+            guard let iconUrl, let url = URL(string: iconUrl),
+                  url.scheme == "https", let host = url.host, !host.isEmpty else { return nil }
+            return url
+        }
     }
 
     struct Version: Decodable, Identifiable {

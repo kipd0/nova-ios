@@ -14,9 +14,25 @@ struct NovaPackBrowser: View {
                 NavigationLink {
                     PackVersions(project: project, category: category)
                 } label: {
-                    VStack(alignment: .leading) {
-                        Text(project.title)
-                        Text(project.author).font(.caption).foregroundStyle(.secondary)
+                    HStack(spacing: 12) {
+                        AsyncImage(url: project.iconURL) { phase in
+                            if let image = phase.image {
+                                image.resizable().scaledToFit()
+                            } else {
+                                Image(systemName: category == .shader ? "sparkles" : "photo")
+                                    .font(.system(size: 18))
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .frame(width: 40, height: 40)
+                        .background(.secondary.opacity(0.12))
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .accessibilityHidden(true)
+
+                        VStack(alignment: .leading) {
+                            Text(project.title)
+                            Text(project.author).font(.caption).foregroundStyle(.secondary)
+                        }
                     }
                 }
             }
