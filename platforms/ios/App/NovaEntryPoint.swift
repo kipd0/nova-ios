@@ -9,6 +9,17 @@ import Darwin
 enum NovaEntryPoint {
     private static let nextLaunchKey = "nova.launchHorizonOnce"
 
+    /// Measure the actual pthread reservation, not the Mach-O linker's request.
+    /// In-process launchers may inherit a different main-thread stack.
+    private static func recordStackReservation(stage: String) {
+        let bytes = pthread_get_stacksize_np(pthread_self())
+        // Diagnostic reference only: horizon-guest-stack currently requires
+        // 16 MiB of guest stack + 8 MiB of host headroom on iOS.
+        let requiredBytes = 24 * 1024 * 1024
+        let isMainThread = pthread_main_np() != 0
+        NovaDiagnostics.record("\(stage).stack; main-thread=\(isMainThread); reserved-bytes=\(bytes); required-bytes=\(requiredBytes); meets-minimum=\(bytes >= requiredBytes)")
+    }
+
     static func main() {
         NovaDiagnostics.startSession()
         NovaDiagnostics.captureConsole()
@@ -22,6 +33,7 @@ enum NovaEntryPoint {
         let build = info["NovaBuildCommit"] as? String ?? "unknown"
         let run = info["NovaBuildRun"] as? String ?? "unknown"
         NovaDiagnostics.record("process.started; boot-request=\(shouldStartHorizon); bridge=\(horizon_ios_host_api_version()); commit=\(build); run=\(run)")
+        recordStackReservation(stage: "process.start")
         // Clear before entering Rust: a crash must not cause a boot loop.
         defaults.removeObject(forKey: nextLaunchKey)
 
@@ -47,6 +59,7 @@ enum NovaEntryPoint {
                 NovaAccountBoot.prepare()
                 NovaAudio.configure()
                 NovaGameOverlay.scheduleInstall()
+                recordStackReservation(stage: "boot.pre-horizon")
                 NovaDiagnostics.record("boot.calling-original-game")
                 let code = resources.path.withCString { resourcePath in
                     gameHome.path.withCString { homePath in
