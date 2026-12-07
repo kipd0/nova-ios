@@ -220,6 +220,7 @@ impl Game<'_> {
     }
 
     pub(super) fn native_lifecycle_open_started(&mut self) {
+        self.native_net.voice.clear();
         self.clear_composter_randoms();
         self.reset_entity_residency();
         self.entity_initialization = Default::default();
@@ -240,6 +241,7 @@ impl Game<'_> {
 
     /// `error_text` is the engine's own error text, unchanged.
     pub(super) fn native_lifecycle_world_failed(&mut self, error_text: &str) {
+        self.native_net.voice.clear();
         // The server levels that opened before the failure close first.
         if self.remote.is_none() {
             self.native_levels_closing();
@@ -254,6 +256,7 @@ impl Game<'_> {
 
     /// Report a server-loop or shutdown failure once and retire its epoch.
     pub(super) fn native_lifecycle_close_failed(&mut self, error_text: &str) {
+        self.native_net.voice.clear();
         if self.remote.is_none() {
             self.native_levels_closing();
         }
@@ -268,6 +271,7 @@ impl Game<'_> {
     /// After the final save, before the lock release. Client epochs retire
     /// without dispatching server lifecycle hooks.
     pub(super) fn native_lifecycle_world_closed(&mut self) {
+        self.native_net.voice.clear();
         self.instance_groups.borrow_mut().clear();
         // Each server level closes after the final save (`LevelEvent.Unload`).
         if self.remote.is_none() {

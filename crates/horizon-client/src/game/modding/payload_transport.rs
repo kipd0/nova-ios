@@ -119,6 +119,7 @@ impl Game<'_> {
     /// Move everything staged by `queue_payload_to_server` into the ordinary
     /// root-commit queue, in submission order. Called once per client tick.
     pub(super) fn flush_shared_payloads(&mut self) {
+        self.nova_voice_maintenance();
         for deferred in self.native_net.shared_payloads.take() {
             self.after_commit(super::transactions::After::Payload(deferred));
         }

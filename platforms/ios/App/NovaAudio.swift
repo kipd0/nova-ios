@@ -67,6 +67,7 @@ enum NovaAudio {
             guard let value = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
                   let type = AVAudioSession.InterruptionType(rawValue: value) else { return }
             if type == .began {
+                NovaVoiceIO.shared.stop(restoreSession: false)
                 NovaVoiceTests.shared.stopAll(restoreSession: false)
                 capturing = false
             } else if type == .ended {
@@ -81,7 +82,8 @@ enum NovaAudio {
             forName: UIApplication.didEnterBackgroundNotification,
             object: nil, queue: .main
         ) { _ in
-            NovaVoiceTests.shared.stopAll(restoreSession: false)
+            NovaVoiceIO.shared.stop(restoreSession: false)
+                NovaVoiceTests.shared.stopAll(restoreSession: false)
             capturing = false
         })
         observers.append(center.addObserver(
@@ -91,6 +93,7 @@ enum NovaAudio {
             guard let raw = notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
                   let reason = AVAudioSession.RouteChangeReason(rawValue: raw),
                   reason == .oldDeviceUnavailable || reason == .newDeviceAvailable else { return }
+            NovaVoiceIO.shared.stop()
             if capturing {
                 NovaVoiceTests.shared.stopInput(message: "Audio route changed. Start the input test again.")
             }

@@ -4,6 +4,7 @@ use mod_api::{SendPacketError, ServerboundPlayPacket};
 use std::collections::HashMap;
 #[derive(Default)]
 pub(super) struct NativeNet {
+    pub(super) voice: super::native_nova_voice::VoiceIo,
     pub(super) placement: super::native_book_placement::State,
     pub(super) book_connections:
         HashMap<u32, horizon_client::recipe_book::settings_connection::Connection>,

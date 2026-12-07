@@ -68,6 +68,15 @@ final class NovaMicrophone {
 final class NovaVoiceTests: ObservableObject {
     static let shared = NovaVoiceTests()
     private static let preference = "nova.voicechat.microphoneEnabled"
+    private static let networkPreference = "nova.voicechat.networkEnabled"
+
+    static var networkingAllowed: Bool { UserDefaults.standard.bool(forKey: networkPreference) }
+    @Published private(set) var networkingEnabled = NovaVoiceTests.networkingAllowed
+
+    func setNetworkingEnabled(_ enabled: Bool) {
+        UserDefaults.standard.set(enabled, forKey: Self.networkPreference)
+        networkingEnabled = enabled
+    }
 
     static var microphoneAllowed: Bool {
         UserDefaults.standard.bool(forKey: preference)
@@ -90,6 +99,7 @@ final class NovaVoiceTests: ObservableObject {
         UserDefaults.standard.set(enabled, forKey: Self.preference)
         microphoneEnabled = enabled
         if !enabled {
+            NovaVoiceIO.shared.stop()
             stopInput(message: "Microphone disabled in Nova.")
         } else {
             inputMessage = "Ready to test. Nova requests permission only when you start."
@@ -102,6 +112,7 @@ final class NovaVoiceTests: ObservableObject {
             return
         }
         guard Self.microphoneAllowed else { return }
+        NovaVoiceIO.shared.stop()
         generation += 1
         let ticket = generation
         isRequesting = true
@@ -213,6 +224,14 @@ struct NovaVoiceChatSettingsSection: View {
 
     var body: some View {
         Section("Voice Chat") {
+            Toggle("Allow voice networking", isOn: Binding(
+                get: { tests.networkingEnabled },
+                set: { tests.setNetworkingEnabled($0) }
+            ))
+            Text("Allows installed mods to open one UDP voice connection while playing on a server. Only enable for mods you trust.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+
             Toggle("Enable microphone", isOn: Binding(
                 get: { tests.microphoneEnabled },
                 set: { tests.setMicrophoneEnabled($0) }
