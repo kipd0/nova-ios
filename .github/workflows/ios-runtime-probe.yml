@@ -30,6 +30,15 @@ jobs:
   original-game-ios-compile:
     runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 180
+    # Horizon's large Rust crates can exhaust hosted macOS runner memory.
+    # Limit Cargo's jobserver AND rustc's internal parallel frontend: the
+    # repository's .cargo/config.toml otherwise requests -Zthreads=8.
+    env:
+      CARGO_BUILD_JOBS: "1"
+      RUSTFLAGS: "-Zthreads=1"
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_RELEASE_DEBUG: "0"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,6 +52,9 @@ jobs:
           rustc --version
           cargo --version
           xcodebuild -version
+          sysctl hw.memsize hw.logicalcpu
+          df -h .
+          vm_stat
       # iOS compatibility, renderer diagnostics, input and WASM support
       # are now compiled directly from tracked Rust sources.
 
@@ -54,14 +66,24 @@ jobs:
             > ios-wayland-tree.log 2>&1 || true
           tail -n 130 ios-wayland-tree.log
       - name: Test offline resource importer
-        run: cargo test --manifest-path platforms/ios/AssetImporter/Cargo.toml
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo test --jobs 1 --manifest-path platforms/ios/AssetImporter/Cargo.toml
+          # The importer has its own isolated workspace; its host test
+          # artifacts are not used by the iOS cross-build.
+          cargo clean --manifest-path platforms/ios/AssetImporter/Cargo.toml
+          df -h .
+          vm_stat
       - name: Cross-check the original Horizon game for iOS
         id: crosscheck
         continue-on-error: true
         shell: bash
         run: |
           set -o pipefail
-          cargo check --manifest-path platforms/ios/GameRuntime/Cargo.toml \
+          df -h .
+          vm_stat
+          cargo check --jobs 1 --release --manifest-path platforms/ios/GameRuntime/Cargo.toml \
             --target aarch64-apple-ios 2>&1 | tee ios-runtime-check.log
       - name: Build and link original Horizon game static library for iOS
         id: linkprobe
@@ -70,7 +92,9 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          cargo build --manifest-path platforms/ios/GameRuntime/Cargo.toml \
+          df -h .
+          vm_stat
+          cargo build --jobs 1 --manifest-path platforms/ios/GameRuntime/Cargo.toml \
             --release --target aarch64-apple-ios 2>&1 | tee ios-runtime-link.log
           test -s platforms/ios/GameRuntime/target/aarch64-apple-ios/release/libhorizon_ios_game_runtime.a
       - name: Install XcodeGen
@@ -97,7 +121,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          xcodebuild -project HorizonIOS.xcodeproj -scheme HorizonIOS \
+          df -h .
+          vm_stat
+          xcodebuild -jobs 1 -project HorizonIOS.xcodeproj -scheme HorizonIOS \
             -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
             -derivedDataPath Build/Derived CODE_SIGNING_ALLOWED=NO \
             HORIZON_IOS_RUST_LIB=horizon_ios_game_runtime \
