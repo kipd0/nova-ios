@@ -257,6 +257,7 @@ impl Game<'_> {
 }
 
 #[cfg(target_os = "ios")]
+#[allow(unsafe_code)] // Native Swift FFI only; keep the rest of the client linted.
 mod platform {
     unsafe extern "C" {
         fn nova_ios_voice_network_allowed() -> i32;
